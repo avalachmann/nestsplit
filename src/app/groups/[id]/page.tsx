@@ -2,17 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ListingCard from "@/components/ListingCard";
 import { buttonClass, Card, secondaryButtonClass } from "@/components/ui";
-import { getGroup, getListings } from "@/lib/data";
+import { getGroup, getListings, getMySavings } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
 import { DangerButton, InviteLink, RenameGroupForm } from "./GroupControls";
+import SavingsForm from "./SavingsForm";
 
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   const { id } = await params;
   const showArchived = (await searchParams).archived === "1";
-  const [user, result, allListings] = await Promise.all([
+  const [user, result, allListings, savings] = await Promise.all([
     getUser(),
     getGroup(id),
     getListings(id, true),
+    getMySavings(id),
   ]);
   if (!result) notFound();
 
@@ -82,6 +84,19 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               Send this link. Anyone who opens it can join after signing in.
             </p>
             <InviteLink code={group.invite_code} />
+          </Card>
+
+          <Card>
+            <h2 className="mb-1 flex items-center gap-2 font-semibold">
+              My move-in savings
+              <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-medium text-muted">
+                🔒 Private
+              </span>
+            </h2>
+            <p className="mb-3 text-sm text-muted">
+              Only you see these amounts. Roommates see only whether you&rsquo;re ready for each place.
+            </p>
+            <SavingsForm groupId={group.id} savings={savings} />
           </Card>
 
           <Card>

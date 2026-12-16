@@ -173,3 +173,50 @@ export async function getVotes(listingId: string, members: Member[]): Promise<Vo
     display_name: names.get(v.user_id) ?? "Former member",
   }));
 }
+
+export type Savings = { current_savings: number; monthly_savings: number; updated_at: string };
+
+// The signed-in user's private savings for a group (only they can read it).
+export async function getMySavings(groupId: string): Promise<Savings | null> {
+  if (!isUuid(groupId)) return null;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data } = await supabase
+    .from("savings")
+    .select("current_savings, monthly_savings, updated_at")
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return data
+    ? {
+        current_savings: Number(data.current_savings),
+        monthly_savings: Number(data.monthly_savings),
+        updated_at: data.updated_at,
+      }
+    : null;
+}
+
+export type MemberStatus = "ready" | "not_ready" | "unknown";
+
+// Ready / not ready / unknown for one member, without revealing amounts.
+// The database compares the member's savings with what they need by the date.
+export async function getMemberStatus(
+  groupId: string,
+  userId: string,
+  needed: number,
+  byDate: string,
+): Promise<MemberStatus> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("group_readiness", {
+    gid: groupId,
+    needed,
+    by_date: byDate,
+  });
+  const row = (data as { user_id: string; status: MemberStatus }[] | null)?.find(
+    (r) => r.user_id === userId,
+  );
+  return row?.status ?? "unknown";
+}

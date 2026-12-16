@@ -8,6 +8,7 @@ import { perPersonSummary } from "@/lib/split";
 import { getUser } from "@/lib/supabase/server";
 import ListingActions from "./ListingActions";
 import SplitEditor from "./SplitEditor";
+import ReadinessPanel from "./ReadinessPanel";
 import VotePanel from "./VotePanel";
 
 export default async function ListingPage({
@@ -132,6 +133,8 @@ export default async function ListingPage({
         votes={votes}
         memberCount={groupResult.members.length}
       />
+
+      <ReadinessPanel listing={l} members={groupResult.members} userId={user?.id ?? ""} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
