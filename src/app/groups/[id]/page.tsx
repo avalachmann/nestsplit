@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ListingCard from "@/components/ListingCard";
-import { buttonClass, Card } from "@/components/ui";
+import { buttonClass, Card, secondaryButtonClass } from "@/components/ui";
 import { getGroup, getListings } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
 import { DangerButton, InviteLink, RenameGroupForm } from "./GroupControls";
@@ -46,6 +46,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                   className="text-sm text-muted hover:text-brand"
                 >
                   {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+                </Link>
+              )}
+              {listings.length > 0 && (
+                <Link href={`/groups/${id}/compare`} className={secondaryButtonClass}>
+                  Compare
                 </Link>
               )}
               <Link href={`/groups/${id}/listings/new`} className={buttonClass}>

@@ -55,6 +55,12 @@ export default function ListingCard({ listing: l, groupId }: { listing: Listing;
             Starts {shortDate(l.lease_start)}
           </span>
         )}
+        {l.votes.length > 0 && (
+          <span className="rounded-full bg-black/5 px-2.5 py-1">
+            👍 {l.votes.filter((v) => v.value === 1).length} · 👎{" "}
+            {l.votes.filter((v) => v.value === -1).length}
+          </span>
+        )}
       </div>
     </Link>
   );

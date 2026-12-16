@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { monthlyTotal } from "@/components/ListingCard";
 import { Card } from "@/components/ui";
-import { getGroup, getListing } from "@/lib/data";
+import { getGroup, getListing, getVotes } from "@/lib/data";
 import { miles, money, plural, shortDate } from "@/lib/format";
 import { perPersonSummary } from "@/lib/split";
 import { getUser } from "@/lib/supabase/server";
 import ListingActions from "./ListingActions";
 import SplitEditor from "./SplitEditor";
+import VotePanel from "./VotePanel";
 
 export default async function ListingPage({
   params,
@@ -23,6 +24,7 @@ export default async function ListingPage({
   if (!listing || !groupResult || listing.group_id !== id) notFound();
 
   const l = listing;
+  const votes = await getVotes(l.id, groupResult.members);
   const addedBy =
     groupResult.members.find((m) => m.user_id === l.created_by)?.display_name ?? "a former member";
   const moveIn = l.deposit + l.fees + l.rent; // deposit, fees and first month's rent
@@ -120,6 +122,15 @@ export default async function ListingPage({
         initialPremium={l.bath_premium}
         initialRooms={l.rooms}
         memberNames={groupResult.members.map((m) => m.display_name)}
+      />
+
+      <VotePanel
+        key={votes.find((v) => v.user_id === user?.id)?.updated_at ?? "none"}
+        groupId={id}
+        listingId={l.id}
+        userId={user?.id ?? ""}
+        votes={votes}
+        memberCount={groupResult.members.length}
       />
 
       <div className="grid gap-4 sm:grid-cols-2">

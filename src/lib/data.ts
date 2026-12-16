@@ -39,6 +39,17 @@ export type Listing = {
   created_at: string;
   updated_at: string;
   rooms: Room[];
+  votes: { value: number; user_id: string }[];
+};
+
+export type Vote = {
+  id: string;
+  user_id: string;
+  value: 1 | -1;
+  comment: string;
+  created_at: string;
+  updated_at: string;
+  display_name: string;
 };
 
 export type Room = {
@@ -78,6 +89,7 @@ function toListing(row: Record<string, unknown>): Listing {
     .map(toRoom)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   out.rooms = rooms;
+  out.votes = (row.votes as { value: number; user_id: string }[] | undefined) ?? [];
   return out as unknown as Listing;
 }
 
@@ -85,7 +97,7 @@ function toListing(row: Record<string, unknown>): Listing {
 export async function getListings(groupId: string, includeArchived = false) {
   if (!isUuid(groupId)) return [];
   const supabase = await createClient();
-  let query = supabase.from("listings").select("*, rooms(*)").eq("group_id", groupId);
+  let query = supabase.from("listings").select("*, rooms(*), votes(value, user_id)").eq("group_id", groupId);
   if (!includeArchived) query = query.eq("archived", false);
   const { data } = await query.order("created_at", { ascending: false });
   return (data ?? []).map(toListing);
@@ -95,7 +107,7 @@ export async function getListings(groupId: string, includeArchived = false) {
 export async function getListing(id: string) {
   if (!isUuid(id)) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("listings").select("*, rooms(*)").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("listings").select("*, rooms(*), votes(value, user_id)").eq("id", id).maybeSingle();
   return data ? toListing(data) : null;
 }
 
@@ -144,4 +156,20 @@ export async function getGroup(id: string) {
   }));
 
   return { group, members };
+}
+
+// Votes on a listing with voters' names, newest first.
+export async function getVotes(listingId: string, members: Member[]): Promise<Vote[]> {
+  if (!isUuid(listingId)) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("votes")
+    .select("id, user_id, value, comment, created_at, updated_at")
+    .eq("listing_id", listingId)
+    .order("updated_at", { ascending: false });
+  const names = new Map(members.map((m) => [m.user_id, m.display_name]));
+  return (data ?? []).map((v) => ({
+    ...(v as Omit<Vote, "display_name">),
+    display_name: names.get(v.user_id) ?? "Former member",
+  }));
 }
