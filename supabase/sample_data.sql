@@ -110,5 +110,11 @@ begin
     46.7288748, -117.1794140, 0.81, 'equal', 50, true, now() - interval '5 days')
   returning id into l5;
 
+  -- Private move-in savings (use case 4). The test account is on track for the
+  -- Colorado St townhouse; the roommate is a little short.
+  insert into public.savings (group_id, user_id, current_savings, monthly_savings) values
+    (gid, owner_id, 900, 250),
+    (gid, mate_id,  300, 100);
+
   raise notice 'Sample group created for %', test_email;
 end $$;
