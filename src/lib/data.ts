@@ -38,7 +38,25 @@ export type Listing = {
   archived: boolean;
   created_at: string;
   updated_at: string;
+  rooms: Room[];
 };
+
+export type Room = {
+  id: string;
+  listing_id: string;
+  roommate_name: string;
+  sqft: number | null;
+  private_bath: boolean;
+  has_parking: boolean;
+  income: number | null;
+  created_at: string;
+};
+
+const toRoom = (r: Record<string, unknown>): Room => ({
+  ...(r as unknown as Room),
+  sqft: r.sqft === null || r.sqft === undefined ? null : Number(r.sqft),
+  income: r.income === null || r.income === undefined ? null : Number(r.income),
+});
 
 // Supabase returns numeric columns as strings; turn them into numbers.
 const NUMERIC = [
@@ -56,6 +74,10 @@ function toListing(row: Record<string, unknown>): Listing {
   for (const key of NUMERIC) {
     if (out[key] !== null && out[key] !== undefined) out[key] = Number(out[key]);
   }
+  const rooms = ((row.rooms as Record<string, unknown>[] | undefined) ?? [])
+    .map(toRoom)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  out.rooms = rooms;
   return out as unknown as Listing;
 }
 
@@ -63,7 +85,7 @@ function toListing(row: Record<string, unknown>): Listing {
 export async function getListings(groupId: string, includeArchived = false) {
   if (!isUuid(groupId)) return [];
   const supabase = await createClient();
-  let query = supabase.from("listings").select("*").eq("group_id", groupId);
+  let query = supabase.from("listings").select("*, rooms(*)").eq("group_id", groupId);
   if (!includeArchived) query = query.eq("archived", false);
   const { data } = await query.order("created_at", { ascending: false });
   return (data ?? []).map(toListing);
@@ -73,7 +95,7 @@ export async function getListings(groupId: string, includeArchived = false) {
 export async function getListing(id: string) {
   if (!isUuid(id)) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("listings").select("*, rooms(*)").eq("id", id).maybeSingle();
   return data ? toListing(data) : null;
 }
 

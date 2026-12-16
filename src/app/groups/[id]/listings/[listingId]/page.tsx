@@ -4,8 +4,10 @@ import { monthlyTotal } from "@/components/ListingCard";
 import { Card } from "@/components/ui";
 import { getGroup, getListing } from "@/lib/data";
 import { miles, money, plural, shortDate } from "@/lib/format";
+import { perPersonSummary } from "@/lib/split";
 import { getUser } from "@/lib/supabase/server";
 import ListingActions from "./ListingActions";
+import SplitEditor from "./SplitEditor";
 
 export default async function ListingPage({
   params,
@@ -24,6 +26,9 @@ export default async function ListingPage({
   const addedBy =
     groupResult.members.find((m) => m.user_id === l.created_by)?.display_name ?? "a former member";
   const moveIn = l.deposit + l.fees + l.rent; // deposit, fees and first month's rent
+  const summary = perPersonSummary(l, l.rooms);
+  const perPersonLabel =
+    summary.basis === "split" ? "Cost per person (your split)" : "Even split per person";
 
   const stat = (label: string, value: string, sub?: string) => (
     <div>
@@ -72,13 +77,18 @@ export default async function ListingPage({
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="flex flex-col gap-1 sm:col-span-1">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
-            Even split per person
+            {perPersonLabel}
           </p>
           <p className="text-3xl font-bold text-brand">
-            {money(monthlyTotal(l) / Math.max(1, l.bedrooms))}
+            {summary.min === summary.max
+              ? money(summary.max)
+              : `${money(summary.min)}–${money(summary.max)}`}
           </p>
           <p className="text-xs text-muted">
-            {money(monthlyTotal(l))}/mo total ÷ {plural(l.bedrooms, "bedroom")}
+            {money(monthlyTotal(l))}/mo total
+            {summary.basis === "split"
+              ? `, ${plural(summary.people, "person")}`
+              : ` ÷ ${plural(l.bedrooms, "bedroom")}`}
           </p>
         </Card>
         <Card className="grid grid-cols-2 gap-4 sm:col-span-2 sm:grid-cols-3">
@@ -94,6 +104,23 @@ export default async function ListingPage({
           )}
         </Card>
       </div>
+
+      <SplitEditor
+        groupId={id}
+        listingId={l.id}
+        cost={{
+          rent: l.rent,
+          utilities: l.utilities,
+          parking: l.parking,
+          deposit: l.deposit,
+          fees: l.fees,
+        }}
+        bedrooms={l.bedrooms}
+        initialMethod={l.split_method}
+        initialPremium={l.bath_premium}
+        initialRooms={l.rooms}
+        memberNames={groupResult.members.map((m) => m.display_name)}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
@@ -116,8 +143,12 @@ export default async function ListingPage({
               <dd>{money(moveIn)}</dd>
             </div>
             <div className="flex justify-between text-muted">
-              <dt>Per person (even split)</dt>
-              <dd>{money(moveIn / Math.max(1, l.bedrooms))}</dd>
+              <dt>Per person</dt>
+              <dd>
+                {summary.basis === "split"
+                  ? "See each person below"
+                  : `${money(moveIn / Math.max(1, l.bedrooms))} (even split)`}
+              </dd>
             </div>
           </dl>
         </Card>

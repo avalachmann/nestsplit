@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/data";
 import { miles, money, plural, shortDate } from "@/lib/format";
+import { perPersonSummary, SPLIT_METHODS } from "@/lib/split";
 
 // Monthly total for the whole place: rent + utilities + parking.
 export const monthlyTotal = (l: Listing) => l.rent + l.utilities + l.parking;
 
 // Listing summary card for the group page.
 export default function ListingCard({ listing: l, groupId }: { listing: Listing; groupId: string }) {
-  const perPerson = monthlyTotal(l) / Math.max(1, l.bedrooms);
+  const s = perPersonSummary(l, l.rooms);
+  const methodLabel = SPLIT_METHODS.find((m) => m.value === l.split_method)?.label.toLowerCase();
 
   return (
     <Link
@@ -28,16 +30,17 @@ export default function ListingCard({ listing: l, groupId }: { listing: Listing;
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-2xl font-bold">
-            {money(perPerson)}
-            <span className="text-sm font-normal text-muted"> /person</span>
-          </p>
-          <p className="text-xs text-muted">
-            {money(monthlyTotal(l))}/mo total, split {l.bedrooms} ways evenly
-          </p>
-        </div>
+      <div>
+        <p className="text-2xl font-bold">
+          {s.min === s.max ? money(s.max) : `${money(s.min)}–${money(s.max)}`}
+          <span className="text-sm font-normal text-muted"> /person</span>
+        </p>
+        <p className="text-xs text-muted">
+          {money(monthlyTotal(l))}/mo total,{" "}
+          {s.basis === "split"
+            ? `split ${methodLabel === "equal" ? "equally" : methodLabel} among ${plural(s.people, "person")}`
+            : `split ${l.bedrooms} ways evenly`}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
