@@ -353,3 +353,9 @@ grant execute on function public.create_group(text) to authenticated;
 grant execute on function public.join_group(text) to authenticated;
 grant execute on function public.group_name_for_invite(text) to authenticated;
 grant execute on function public.group_readiness(uuid, numeric, date) to authenticated;
+
+-- Let signed-in users use the tables (newer Supabase projects don't grant this
+-- automatically). Row-level security above still limits which rows they reach.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+revoke all on all tables in schema public from anon;
