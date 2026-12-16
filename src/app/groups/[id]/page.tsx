@@ -1,16 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card } from "@/components/ui";
-import { getGroup } from "@/lib/data";
+import ListingCard from "@/components/ListingCard";
+import { buttonClass, Card } from "@/components/ui";
+import { getGroup, getListings } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
 import { DangerButton, InviteLink, RenameGroupForm } from "./GroupControls";
 
-export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
+export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   const { id } = await params;
-  const [user, result] = await Promise.all([getUser(), getGroup(id)]);
+  const showArchived = (await searchParams).archived === "1";
+  const [user, result, allListings] = await Promise.all([
+    getUser(),
+    getGroup(id),
+    getListings(id, true),
+  ]);
   if (!result) notFound();
 
   const { group, members } = result;
+  const archivedCount = allListings.filter((l) => l.archived).length;
+  const listings = showArchived ? allListings : allListings.filter((l) => !l.archived);
   const isOwner = group.created_by === user?.id;
 
   return (
@@ -27,11 +35,39 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Listings</h2>
-          <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">
-            <p className="font-medium text-foreground">No listings yet</p>
-            <p className="text-sm">Saved apartments will show up here.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">
+              {showArchived ? "All listings" : "Listings"}
+            </h2>
+            <div className="flex items-center gap-2">
+              {archivedCount > 0 && (
+                <Link
+                  href={showArchived ? `/groups/${id}` : `/groups/${id}?archived=1`}
+                  className="text-sm text-muted hover:text-brand"
+                >
+                  {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+                </Link>
+              )}
+              <Link href={`/groups/${id}/listings/new`} className={buttonClass}>
+                + Add listing
+              </Link>
+            </div>
           </div>
+
+          {listings.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">
+              <p className="font-medium text-foreground">No listings yet</p>
+              <p className="text-sm">
+                Add the first place your group is considering to see its true cost per person.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {listings.map((l) => (
+                <ListingCard key={l.id} listing={l} groupId={id} />
+              ))}
+            </div>
+          )}
         </section>
 
         <aside className="flex flex-col gap-4">

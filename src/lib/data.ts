@@ -13,6 +13,70 @@ export type Group = {
 
 export type Member = { user_id: string; display_name: string; joined_at: string };
 
+export type Listing = {
+  id: string;
+  group_id: string;
+  created_by: string;
+  title: string;
+  address: string;
+  link: string;
+  notes: string;
+  rent: number;
+  bedrooms: number;
+  bathrooms: number;
+  utilities: number;
+  parking: number;
+  deposit: number;
+  fees: number;
+  lease_start: string | null;
+  lease_end: string | null;
+  lat: number | null;
+  lon: number | null;
+  distance_miles: number | null;
+  split_method: "equal" | "size" | "features" | "income";
+  bath_premium: number;
+  archived: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+// Supabase returns numeric columns as strings; turn them into numbers.
+const NUMERIC = [
+  "rent",
+  "bathrooms",
+  "utilities",
+  "parking",
+  "deposit",
+  "fees",
+  "distance_miles",
+  "bath_premium",
+] as const;
+function toListing(row: Record<string, unknown>): Listing {
+  const out = { ...row } as Record<string, unknown>;
+  for (const key of NUMERIC) {
+    if (out[key] !== null && out[key] !== undefined) out[key] = Number(out[key]);
+  }
+  return out as unknown as Listing;
+}
+
+// Listings in a group, newest first.
+export async function getListings(groupId: string, includeArchived = false) {
+  if (!isUuid(groupId)) return [];
+  const supabase = await createClient();
+  let query = supabase.from("listings").select("*").eq("group_id", groupId);
+  if (!includeArchived) query = query.eq("archived", false);
+  const { data } = await query.order("created_at", { ascending: false });
+  return (data ?? []).map(toListing);
+}
+
+// One listing, or null if it doesn't exist or the user can't see it.
+export async function getListing(id: string) {
+  if (!isUuid(id)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  return data ? toListing(data) : null;
+}
+
 // All groups the signed-in user belongs to, with member and listing counts.
 export async function getMyGroups() {
   const supabase = await createClient();
