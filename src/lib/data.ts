@@ -1,0 +1,61 @@
+import { createClient } from "@/lib/supabase/server";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (value: string) => UUID.test(value);
+
+export type Group = {
+  id: string;
+  name: string;
+  invite_code: string;
+  created_by: string;
+  created_at: string;
+};
+
+export type Member = { user_id: string; display_name: string; joined_at: string };
+
+// All groups the signed-in user belongs to, with member and listing counts.
+export async function getMyGroups() {
+  const supabase = await createClient();
+  const { data: groups } = await supabase
+    .from("groups")
+    .select("id, name, invite_code, created_by, created_at, group_members(count), listings(count)")
+    .order("created_at", { ascending: false });
+
+  return (groups ?? []).map((g) => ({
+    ...(g as unknown as Group),
+    memberCount: (g.group_members as unknown as { count: number }[])?.[0]?.count ?? 0,
+    listingCount: (g.listings as unknown as { count: number }[])?.[0]?.count ?? 0,
+  }));
+}
+
+// One group and its members, or null if it doesn't exist or the user isn't in it.
+export async function getGroup(id: string) {
+  if (!isUuid(id)) return null;
+  const supabase = await createClient();
+  const { data: group } = await supabase
+    .from("groups")
+    .select("id, name, invite_code, created_by, created_at")
+    .eq("id", id)
+    .maybeSingle<Group>();
+  if (!group) return null;
+
+  const { data: memberRows } = await supabase
+    .from("group_members")
+    .select("user_id, joined_at")
+    .eq("group_id", id)
+    .order("joined_at");
+
+  const ids = (memberRows ?? []).map((m) => m.user_id);
+  const { data: profiles } = ids.length
+    ? await supabase.from("profiles").select("id, display_name").in("id", ids)
+    : { data: [] as { id: string; display_name: string }[] };
+  const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
+
+  const members: Member[] = (memberRows ?? []).map((m) => ({
+    user_id: m.user_id,
+    joined_at: m.joined_at,
+    display_name: names.get(m.user_id) || "Roommate",
+  }));
+
+  return { group, members };
+}
